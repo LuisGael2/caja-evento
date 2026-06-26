@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caja — Ventas del Evento</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f1117">
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <div class="setup-logo">🍺</div>
+    <div>
+      <div class="setup-title">Caja del evento</div>
+      <div class="setup-sub">Registra ventas, genera tickets y controla el inventario.</div>
+    </div>
+    <div class="field">
+      <label>Tu nombre o puesto</label>
+      <input type="text" id="username-input" placeholder="Ej: Caja 1, Luis, María..." maxlength="24" autocomplete="off">
+    </div>
+    <button class="btn btn-primary btn-full btn-lg" onclick="enterApp()">
+      Entrar a la caja
+    </button>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar" class="topbar" style="display:none">
+  <div class="topbar-brand"><span class="dot-live"></span> Caja del evento</div>
+  <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
+    Vendedor: <span class="badge-user" id="topbar-user">—</span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div id="app-tabs" class="tabs" style="display:none">
+  <div class="tab active" onclick="switchTab('venta')">🛒 Nueva venta</div>
+  <div class="tab" onclick="switchTab('tickets')">🧾 Tickets</div>
+  <div class="tab" onclick="switchTab('inventario')">📦 Inventario</div>
+  <div class="tab" onclick="switchTab('precios')">💲 Precios</div>
+  <div class="tab" onclick="switchTab('resumen')">📊 Resumen</div>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-app" style="display:none">
+
+  <!-- TAB VENTA -->
+  <div id="tab-venta" class="tab-panel active">
+    <div class="container">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Seleccionar productos</div>
+          <div class="products-grid" id="products-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Ticket actual</div>
+          <div id="cart-lines">
+            <div class="cart-empty">Sin productos aún</div>
+          </div>
+          <div class="section-sep"></div>
+          <div class="cart-total-row">
+            <div class="cart-total-label">Total a cobrar</div>
+            <div class="cart-total-val" id="cart-total">$0.00</div>
+          </div>
+          <div style="margin-top:1rem;display:flex;flex-direction:column;gap:8px">
+            <button id="btn-registrar-venta" class="btn btn-success btn-full btn-lg" onclick="registrarVenta()">Registrar venta</button>
+            <button class="btn btn-ghost btn-full" onclick="limpiarCarrito()">Limpiar carrito</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB TICKETS -->
+  <div id="tab-tickets" class="tab-panel">
+    <div class="container">
+      <div class="card">
+        <div class="card-title">Ventas registradas</div>
+        <div id="tickets-list"><div class="empty-note">No hay ventas registradas aún.</div></div>
+      </div>
+    </div>
+  </div>
+
+ <!-- TAB INVENTARIO -->
+<div id="tab-inventario" class="tab-panel">
+  <div class="container">
+    <div class="card">
+      <div class="card-title">📦 Inventario</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:1rem">
+        Configura el stock inicial de cada producto. Se actualiza automáticamente con las ventas.
+      </p>
+      <div class="inv-grid" id="inv-grid"></div>
+      <div style="margin-top:1rem;">
+        <button class="btn btn-primary btn-full" onclick="saveInventory()">Guardar inventario</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- TAB PRECIOS -->
+<div id="tab-precios" class="tab-panel">
+  <div class="container">
+    <div class="card">
+      <div class="card-title">💲 Configurar Precios</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:1rem">Define el precio de venta de cada producto.</p>
+      <div class="price-grid" id="price-grid"></div>
+      <div style="margin-top:1.5rem">
+        <button class="btn btn-primary btn-full" onclick="applyPrices()">Guardar Precios</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- TAB RESUMEN -->
+<div id="tab-resumen" class="tab-panel">
+  <div class="container">
+    <!-- Métricas -->
+    <div class="card">
+      <div class="card-title">📊 Métricas Generales</div>
+      <div class="metrics-grid" id="metrics-grid"></div>
+    </div>
+
+    <!-- Gráfico de Pastel -->
+    <div class="card">
+      <div class="card-title">🥧 Distribución de Ventas</div>
+      <div style="position:relative; height:320px; margin:15px 0;">
+        <canvas id="salesChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Tabla Detalle -->
+    <div class="card">
+      <div class="card-title">Detalle por Producto</div>
+      <div class="detail-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th class="right">Precio</th>
+              <th class="right">Vendidos</th>
+              <th class="right">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody id="resumen-body"></tbody>
+          <tfoot id="resumen-foot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- Exportar -->
+    <div class="card">
+      <div class="card-title">Exportar Corte Final</div>
+      <div class="action-row">
+        <button class="btn btn-success" onclick="exportPDF()">📄 Descargar PDF</button>
+        <button class="btn btn-primary" onclick="exportExcel()">📊 Descargar Excel</button>
+        <button class="btn btn-danger" onclick="resetAll()">🔄 Reiniciar Todo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
